@@ -2,6 +2,34 @@
 
 A standalone Home Assistant Lovelace card for a Tesla shown through the Tessie integration. It uses a dark-glass layout, optional status tiles and controls, and a built-in Send-to-Car navigation dialog. The card is configured entirely in the visual editor.
 
+## Screenshots
+
+All screenshots use demo data.
+
+### Compact view
+
+A single-row layout with six tiles.
+
+![Compact view with six tiles](docs/images/view-compact.png)
+
+### Comfortable view
+
+An expanded layout with twelve tiles and a footer showing range and odometer.
+
+![Comfortable view with twelve tiles and footer](docs/images/view-comfortable.png)
+
+### Minimal charging view
+
+A four-tile layout showing charging status, battery, range, climate, and navigation.
+
+![Minimal charging view with four tiles](docs/images/view-charging.png)
+
+### Send-to-Car navigation
+
+The navigation popup with Quick Buttons and the searchable Saved Addresses dropdown.
+
+![Send-to-Car navigation popup with Quick Buttons and Saved Addresses](docs/images/modal-navigate.png)
+
 ## Features
 
 - Dark-glass vehicle strip with logo, name, cable, location, and update pills

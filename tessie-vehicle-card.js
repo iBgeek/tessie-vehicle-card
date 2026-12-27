@@ -1,8 +1,5 @@
-// Custom Lovelace Card: tessie-vehicle-card (v20261226-4)
-// Standalone, shareable, 100% GUI-editable Tesla / Tessie vehicle card with
-// dark-glass aesthetic, configurable telemetry & controls, and built-in Send-to-Car navigation modal.
 
-const TESSIE_CARD_VERSION = '20261226-4';
+const TESSIE_CARD_VERSION = '1.0.1';
 
 const TESLA_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 254.584 253.502" aria-hidden="true"><g transform="translate(-45.84,-64.297)" fill="#ffffff"><path d="M 173.146,317.299 208.622,117.78 c 33.815,0 44.481,3.708 46.021,18.843 0,0 22.684,-8.458 34.125,-25.636 C 244.122,90.299 199.263,89.366 199.263,89.366 l -26.176,31.882 0.059,-0.004 -26.176,-31.883 c 0,0 -44.86,0.934 -89.5,21.622 11.431,17.178 34.124,25.636 34.124,25.636 1.549,-15.136 12.202,-18.844 45.79,-18.868 l 35.762,199.548"/><path d="m 173.132,80.157 c 36.09,-0.276 77.399,5.583 119.687,24.014 5.652,-10.173 7.105,-14.669 7.105,-14.669 C 253.697,71.213 210.406,64.954 173.127,64.797 135.85,64.954 92.561,71.214 46.34,89.502 c 0,0 2.062,5.538 7.1,14.669 42.28,-18.431 83.596,-24.29 119.687,-24.014 h 0.005"/></g></svg>';
 
@@ -37,7 +34,6 @@ const DEFAULT_CONFIG = {
   density: 'compact',
   columns: 'auto',
 
-  // Header & Chrome toggles
   show_logo: true,
   show_cable_pill: true,
   show_location_pill: true,
@@ -45,7 +41,6 @@ const DEFAULT_CONFIG = {
   show_brand_tag: true,
   show_footer: false,
 
-  // Feature Tile toggles
   show_power: true,
   show_battery: true,
   show_range_in_battery: false,
@@ -62,12 +57,10 @@ const DEFAULT_CONFIG = {
   show_odometer: false,
   show_navigation: true,
 
-  // Safety Confirmations
   confirm_unlock: false,
   confirm_frunk: true,
   confirm_trunk: false,
 
-  // Entities
   cable_entity: '',
   charging_entity: '',
   charger_power_entity: '',
@@ -87,7 +80,6 @@ const DEFAULT_CONFIG = {
   update_entity: '',
   destination_entity: '',
 
-  // Navigation Send-to-Car
   nav_service: 'rest_command.tessie_share',
   nav_payload_key: 'value',
   nav_entity_id: '',
@@ -184,16 +176,11 @@ function autoDiscoverConfig(hass) {
   return cfg;
 }
 
-
 const ADDRESS_STORE_KEY = 'tessie_card_addresses_v1';
 const ADDRESS_MIGRATED_KEY = 'tessie_card_addresses_v1_migrated';
 const QUICK_OVERRIDE_KEY = 'tessie_card_quick_overrides_v1';
 
 const MAX_QUICK_BUTTONS = 10;
-
-function quickButtonLimit() {
-  return MAX_QUICK_BUTTONS;
-}
 
 function addressIdentity(source, label, address) {
   return source + '|' + String(label || '').trim().toLowerCase() + '|' + String(address || '').trim().toLowerCase();
@@ -315,7 +302,7 @@ function collectSavedAddresses(cfg) {
       local: true,
     });
   });
-  const cap = quickButtonLimit(cfg);
+  const cap = MAX_QUICK_BUTTONS;
   let used = 0;
   items.forEach((it) => {
     it.quick = false;
@@ -344,9 +331,37 @@ function setAddressQuick(cfg, item, want) {
   return { ok: true };
 }
 
-// =============================================================================
-// MAIN CARD: <tessie-vehicle-card>
-// =============================================================================
+const PICKER_PREVIEW_CONFIG = {
+  vehicle_name: 'Model 3',
+  cable_entity: 'binary_sensor.tessie_preview_charge_cable',
+  charging_entity: 'binary_sensor.tessie_preview_charging',
+  battery_entity: 'sensor.tessie_preview_battery',
+  location_entity: 'device_tracker.tessie_preview_location',
+  lock_entity: 'lock.tessie_preview_lock',
+  inside_temp_entity: 'sensor.tessie_preview_inside_temperature',
+  sentry_entity: 'switch.tessie_preview_sentry_mode',
+};
+
+const PICKER_PREVIEW_HASS = {
+  states: {
+    'binary_sensor.tessie_preview_charge_cable': { state: 'off', attributes: {} },
+    'binary_sensor.tessie_preview_charging': { state: 'off', attributes: {} },
+    'sensor.tessie_preview_battery': { state: '82', attributes: {} },
+    'device_tracker.tessie_preview_location': { state: 'home', attributes: {} },
+    'lock.tessie_preview_lock': { state: 'locked', attributes: {} },
+    'sensor.tessie_preview_inside_temperature': { state: '68', attributes: { unit_of_measurement: '°F' } },
+    'switch.tessie_preview_sentry_mode': { state: 'on', attributes: {} },
+  },
+};
+
+function inCardPicker(node) {
+  while (node) {
+    if (node.localName === 'hui-card-picker') return true;
+    node = node.parentNode || node.host;
+  }
+  return false;
+}
+
 class TessieVehicleCard extends HTMLElement {
   constructor() {
     super();
@@ -369,7 +384,7 @@ class TessieVehicleCard extends HTMLElement {
 
   setConfig(config) {
     if (!config) throw new Error('Invalid configuration');
-    this._config = normalizeConfig(config);
+    this._config = normalizeConfig(this._pickerPreview ? PICKER_PREVIEW_CONFIG : config);
     this._lastSig = '';
     this._renderShell();
     if (this._hass) this._update();
@@ -384,6 +399,14 @@ class TessieVehicleCard extends HTMLElement {
   }
 
   connectedCallback() {
+    if (!this._pickerPreview && inCardPicker(this)) {
+      this._pickerPreview = true;
+      this._config = normalizeConfig(PICKER_PREVIEW_CONFIG);
+      this._hass = PICKER_PREVIEW_HASS;
+      this._lastSig = '';
+      this._renderShell();
+      this._update();
+    }
     this._watchTileLayout();
   }
 
@@ -435,20 +458,17 @@ class TessieVehicleCard extends HTMLElement {
     });
 
     const compact = c.density !== 'comfortable';
-    // Compact keeps tiles on one row while their text still fits.
     const minimum = compact
       ? Math.max(...needs)
       : Math.max(tiles.length > 6 ? 155 : 132, ...needs);
     let cols;
     if (fixed) {
-      // Honor the configured column count unless the tile text would not fit.
       const fitting = Math.max(1, Math.floor((width + gap + 0.5) / (Math.max(...needs) + gap)));
       cols = fixed;
       if (Math.min(fixed, tiles.length) > fitting) {
         cols = Math.ceil(tiles.length / Math.ceil(tiles.length / fitting));
       }
     } else if (compact) {
-      // Size columns from each tile's own content so a wide tile does not force an early wrap.
       const totalNeed = needs.reduce((a, b) => a + b, 0) + gap * Math.max(0, tiles.length - 1);
       if (totalNeed <= width + 0.5) {
         cols = tiles.length;
@@ -459,7 +479,6 @@ class TessieVehicleCard extends HTMLElement {
       }
     } else {
       cols = Math.max(1, Math.min(tiles.length, Math.floor((width + gap + 0.5) / (minimum + gap))));
-      // Balance the rows without adding another row.
       const rows = Math.ceil(tiles.length / cols);
       cols = Math.ceil(tiles.length / rows);
     }
@@ -483,9 +502,9 @@ class TessieVehicleCard extends HTMLElement {
   }
 
   set hass(hass) {
-    this._hass = hass;
+    this._hass = this._pickerPreview ? PICKER_PREVIEW_HASS : hass;
     if (!this._rendered) this._renderShell();
-    const sig = this._computeSig(hass);
+    const sig = this._computeSig(this._hass);
     if (sig === this._lastSig) return;
     this._lastSig = sig;
     this._update();
@@ -858,7 +877,6 @@ class TessieVehicleCard extends HTMLElement {
     const $ = (id) => this.shadowRoot.getElementById(id);
     const c = this._config;
 
-    // Cable pill
     const cable = this._val(c.cable_entity);
     const pCable = $('p-cable');
     if (pCable) {
@@ -874,7 +892,6 @@ class TessieVehicleCard extends HTMLElement {
       }
     }
 
-    // Location pill
     const loc = this._val(c.location_entity);
     const pLoc = $('p-loc');
     if (pLoc) {
@@ -888,11 +905,9 @@ class TessieVehicleCard extends HTMLElement {
       }
     }
 
-    // Update pill
     const pUpd = $('p-upd');
     if (pUpd) pUpd.hidden = this._val(c.update_entity) !== 'on';
 
-    // Power / Charging tile
     const stPower = $('st-power');
     if (stPower) {
       const chg = this._val(c.charging_entity);
@@ -910,7 +925,6 @@ class TessieVehicleCard extends HTMLElement {
       }
     }
 
-    // Battery tile
     const stBat = $('st-battery');
     if (stBat) {
       const batRaw = this._val(c.battery_entity);
@@ -939,7 +953,6 @@ class TessieVehicleCard extends HTMLElement {
       }
     }
 
-    // Range tile
     const stRange = $('st-range');
     if (stRange) {
       const rng = this._val(c.range_entity);
@@ -953,7 +966,6 @@ class TessieVehicleCard extends HTMLElement {
       }
     }
 
-    // Lock tile
     const stLock = $('st-lock');
     if (stLock) {
       const lck = this._val(c.lock_entity);
@@ -971,7 +983,6 @@ class TessieVehicleCard extends HTMLElement {
       }
     }
 
-    // Inside Temp tile
     const stTemp = $('st-inside_temp');
     if (stTemp) {
       const tRaw = this._val(c.inside_temp_entity);
@@ -980,7 +991,6 @@ class TessieVehicleCard extends HTMLElement {
       $('v-inside_temp').textContent = tNum !== null ? tNum + unit : '—';
     }
 
-    // Outside Temp tile
     const stOut = $('st-outside_temp');
     if (stOut) {
       const tRaw = this._val(c.outside_temp_entity);
@@ -989,7 +999,6 @@ class TessieVehicleCard extends HTMLElement {
       $('v-outside_temp').textContent = tNum !== null ? tNum + unit : '—';
     }
 
-    // Sentry tile
     const stSen = $('st-sentry');
     if (stSen) {
       const sen = this._val(c.sentry_entity);
@@ -1005,7 +1014,6 @@ class TessieVehicleCard extends HTMLElement {
       }
     }
 
-    // Climate tile
     const stClim = $('st-climate');
     if (stClim) {
       const clSt = this._st(c.climate_entity);
@@ -1024,7 +1032,6 @@ class TessieVehicleCard extends HTMLElement {
       }
     }
 
-    // Frunk tile
     const stFrunk = $('st-frunk');
     if (stFrunk) {
       const v = this._val(c.frunk_entity);
@@ -1032,7 +1039,6 @@ class TessieVehicleCard extends HTMLElement {
       $('v-frunk').textContent = v ? v.charAt(0).toUpperCase() + v.slice(1) : '—';
     }
 
-    // Trunk tile
     const stTrunk = $('st-trunk');
     if (stTrunk) {
       const v = this._val(c.trunk_entity);
@@ -1040,7 +1046,6 @@ class TessieVehicleCard extends HTMLElement {
       $('v-trunk').textContent = v ? v.charAt(0).toUpperCase() + v.slice(1) : '—';
     }
 
-    // Charge Port tile
     const stPort = $('st-charge_port');
     if (stPort) {
       const v = this._val(c.charge_port_entity);
@@ -1048,7 +1053,6 @@ class TessieVehicleCard extends HTMLElement {
       $('v-charge_port').textContent = v ? v.charAt(0).toUpperCase() + v.slice(1) : '—';
     }
 
-    // Defrost tile
     const stDef = $('st-defrost');
     if (stDef) {
       const v = this._val(c.defrost_entity);
@@ -1056,7 +1060,6 @@ class TessieVehicleCard extends HTMLElement {
       $('v-defrost').textContent = v === 'on' ? 'On' : v === 'off' ? 'Off' : '—';
     }
 
-    // Odometer tile
     const stOdo = $('st-odometer');
     if (stOdo) {
       const v = this._val(c.odometer_entity);
@@ -1064,7 +1067,6 @@ class TessieVehicleCard extends HTMLElement {
       $('v-odometer').textContent = n ? n + ' ' + this._unit(c.odometer_entity, 'mi') : '—';
     }
 
-    // Optional Footer
     const footer = $('footer');
     if (footer) {
       const items = [];
@@ -1085,9 +1087,6 @@ class TessieVehicleCard extends HTMLElement {
     this._layoutTiles();
   }
 
-  // ===========================================================================
-  // BUILT-IN DARK-GLASS NAVIGATION SEND-TO-CAR MODAL
-  // ===========================================================================
   _storageKey(kind) {
     const slug = (this._config.vehicle_name || 'tesla').toLowerCase().replace(/[^a-z0-9]+/g, '_');
     return 'tessie_card_' + kind + '_' + slug;
@@ -1709,9 +1708,6 @@ class TessieVehicleCard extends HTMLElement {
   }
 }
 
-// =============================================================================
-// VISUAL GUI EDITOR: <tessie-vehicle-card-editor>
-// =============================================================================
 const ENTITY_SCHEMA = [
   { name: 'cable_entity', label: 'Charge Cable (Plugged-In)', selector: { entity: { domain: 'binary_sensor' } } },
   { name: 'charging_entity', label: 'Charging Active', selector: { entity: { domain: 'binary_sensor' } } },
@@ -2250,6 +2246,7 @@ if (!window.customCards.some((c) => c.type === 'tessie-vehicle-card')) {
     name: 'Tessie Vehicle Card',
     description: 'Sleek dark-glass Tesla/Tessie vehicle card with customizable telemetry, controls, and built-in Send-to-Car navigation modal — 100% GUI editable.',
     preview: true,
+    documentationURL: 'https://github.com/iBgeek/tessie-vehicle-card',
   });
 }
 

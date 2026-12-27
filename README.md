@@ -1,0 +1,128 @@
+# Tessie Vehicle Card
+
+A standalone Home Assistant Lovelace card for a Tesla shown through the Tessie integration. It uses a dark-glass layout, optional status tiles and controls, and a built-in Send-to-Car navigation dialog. The card is configured entirely in the visual editor.
+
+## Features
+
+- Dark-glass vehicle strip with logo, name, cable, location, and update pills
+- Compact density sized like a dashboard strip, plus a more spacious Comfortable density
+- 15 feature and tile toggles, including power, battery, range, lock, temperatures, sentry, climate, frunk, trunk, charge port, defrost, odometer, and navigation
+- Optional confirmation prompts before unlock, frunk, and trunk actions
+- 18 vehicle entity pickers, with Auto-Detect for common Tessie entity names
+- Send-to-Car dialog with up to 10 Quick Buttons
+- Optional one-tap send from a Quick Button
+- Searchable Saved Addresses list with keyboard navigation, pin/unpin, and addresses saved in the browser
+- Live editor counter: `X saved · Y / 10 Quick Buttons`
+
+## Installation
+
+### HACS custom repository
+
+1. Open HACS.
+2. Open the menu and choose **Custom repositories**.
+3. Add `https://github.com/iBgeek/tessie-vehicle-card` and set the category to **Dashboard**.
+4. Install **Tessie Vehicle Card**.
+5. If the resource is not added automatically, add `/hacsfiles/tessie-vehicle-card/tessie-vehicle-card.js` as a JavaScript module.
+
+### Manual
+
+1. Copy `tessie-vehicle-card.js` to `/config/www/tessie-vehicle-card/tessie-vehicle-card.js`.
+2. Add a dashboard resource:
+
+```yaml
+url: /local/tessie-vehicle-card/tessie-vehicle-card.js
+type: module
+```
+
+3. Add the card from the dashboard editor, or use the YAML below.
+
+## Configuration
+
+Open the card editor. It has five sections:
+
+1. **General & Appearance** — vehicle name, brand tag, accent color, density, columns, logo, pills, and footer.
+2. **Features & Tiles** — which status tiles and quick controls are shown. A tile whose entity is blank stays hidden.
+3. **Action Safety Confirmations** — ask before unlock, frunk, or trunk.
+4. **Vehicle Entities** — 18 entity pickers, plus Auto-Detect.
+5. **Navigation (Send to Car)** — service, payload field, optional target entity, optional extra JSON, one-tap Quick Buttons, and saved addresses.
+
+Quick Buttons always allow up to 10 pinned addresses. Unpinned addresses stay in the searchable Saved Addresses list.
+
+### YAML example
+
+```yaml
+type: custom:tessie-vehicle-card
+vehicle_name: My Tesla
+brand_tag: Tesla · Tessie
+accent_color: "#e82127"
+density: compact
+columns: auto
+show_logo: true
+show_cable_pill: true
+show_location_pill: true
+show_update_pill: true
+show_brand_tag: true
+show_footer: false
+show_power: true
+show_battery: true
+show_range: false
+show_lock: true
+show_inside_temp: true
+show_outside_temp: false
+show_sentry: true
+show_climate: false
+show_frunk: false
+show_trunk: false
+show_charge_port: false
+show_defrost: false
+show_odometer: false
+show_navigation: true
+confirm_unlock: true
+confirm_frunk: true
+confirm_trunk: true
+cable_entity: binary_sensor.my_tesla_charge_cable
+charging_entity: binary_sensor.my_tesla_charging
+charger_power_entity: sensor.my_tesla_charger_power
+battery_entity: sensor.my_tesla_battery
+range_entity: sensor.my_tesla_battery_range
+location_entity: device_tracker.my_tesla_location
+lock_entity: lock.my_tesla_lock
+inside_temp_entity: sensor.my_tesla_inside_temperature
+outside_temp_entity: sensor.my_tesla_outside_temperature
+sentry_entity: switch.my_tesla_sentry_mode
+climate_entity: climate.my_tesla_climate
+frunk_entity: cover.my_tesla_frunk
+trunk_entity: cover.my_tesla_trunk
+charge_port_entity: cover.my_tesla_charge_port
+defrost_entity: switch.my_tesla_defrost
+odometer_entity: sensor.my_tesla_odometer
+update_entity: update.my_tesla_update
+destination_entity: sensor.my_tesla_destination
+nav_service: rest_command.tessie_share
+nav_payload_key: value
+nav_presets:
+  - label: Home
+    address: 100 Main St, Example City
+    quick: true
+  - label: Work
+    address: 200 Market St, Example City
+    quick: true
+  - label: Library
+    address: 600 Library Rd, Example City
+    quick: false
+```
+
+Replace the example entities with the entities from your own Tessie vehicle.
+
+## Send to Car
+
+The navigation tile opens a dialog for sending a destination to the car.
+
+- **Quick Buttons** show up to 10 pinned addresses. By default a Quick Button fills the destination and focuses Send. Turn on **Quick Buttons Send Immediately** to send on the first tap.
+- **Saved Addresses** is a searchable dropdown. Filter by label or address, move with the keyboard, and pin or unpin an address.
+- **Save Address** stores an address in this browser. Saved addresses can be pinned to Quick Buttons until 10 are pinned.
+- The destination is sent with the configured service. The default is `rest_command.tessie_share`, with the destination in the `value` field. Set a target entity or extra JSON only if your service needs them.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

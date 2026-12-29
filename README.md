@@ -46,15 +46,13 @@ The navigation popup with Quick Buttons and the searchable Saved Addresses dropd
 
 ### Marketplace
 
-Once **Tessie Vehicle Card** is available in the Marketplace, you can install it by searching for it:
+**Tessie Vehicle Card** is available in the Marketplace. Install it by searching for it:
 
 1. Open Settings > Marketplace (HACS).
 2. Search for **Tessie Vehicle Card**.
 3. Open it and click **Download**.
 4. Reload your browser.
 5. If the resource is not added automatically, add `/hacsfiles/tessie-vehicle-card/tessie-vehicle-card.js` as a JavaScript module.
-
-Until then, use the custom repository steps below.
 
 ### Manual: add as a custom repository
 
@@ -162,6 +160,36 @@ The navigation tile opens a dialog for sending a destination to the car.
 - **Saved Addresses** is a searchable dropdown. Filter by label or address, move with the keyboard, and pin or unpin an address.
 - **Save Address** stores an address in this browser. Saved addresses can be pinned to Quick Buttons until 10 are pinned.
 - The destination is sent with the configured service. The default is `rest_command.tessie_share`, with the destination in the `value` field. Set a target entity or extra JSON only if your service needs them.
+
+### Set up the rest_command service
+
+The card does not include the `rest_command.tessie_share` service, and the Tessie integration does not create it. Add it to your `configuration.yaml` so the dialog can send destinations.
+
+The service calls the Tessie API share command, `POST https://api.tessie.com/{vin}/command/share`, which sends an address, coordinates, or a video URL to the vehicle. The destination goes in the `value` query parameter.
+
+In `secrets.yaml`, store your Tessie API token with the word `Bearer` in front of it:
+
+```yaml
+tessie_token: "Bearer YOUR_TESSIE_TOKEN"
+```
+
+In `configuration.yaml`:
+
+```yaml
+rest_command:
+  tessie_share:
+    url: "https://api.tessie.com/YOUR_VIN/command/share?value={{ value | urlencode }}"
+    method: post
+    skip_url_encoding: true
+    headers:
+      Authorization: !secret tessie_token
+```
+
+Replace `YOUR_VIN` with your vehicle's VIN, then restart Home Assistant.
+
+The card sends the destination as service data under the name set in **Destination Payload Field**, which is `value` by default. That is the `value` used in the URL above. If you change the payload field name in the editor, use the same name in the template.
+
+To use a different service name, change the name in `configuration.yaml` and set **Service (domain.service)** in the card editor's **Navigation (Send to Car)** section to match, for example `rest_command.my_share`.
 
 ## License
 

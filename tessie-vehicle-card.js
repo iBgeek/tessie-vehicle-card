@@ -1,5 +1,5 @@
 
-const TESSIE_CARD_VERSION = '1.0.4';
+const TESSIE_CARD_VERSION = '1.0.5';
 
 const TESLA_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 254.584 253.502" aria-hidden="true"><g transform="translate(-45.84,-64.297)" fill="#ffffff"><path d="M 173.146,317.299 208.622,117.78 c 33.815,0 44.481,3.708 46.021,18.843 0,0 22.684,-8.458 34.125,-25.636 C 244.122,90.299 199.263,89.366 199.263,89.366 l -26.176,31.882 0.059,-0.004 -26.176,-31.883 c 0,0 -44.86,0.934 -89.5,21.622 11.431,17.178 34.124,25.636 34.124,25.636 1.549,-15.136 12.202,-18.844 45.79,-18.868 l 35.762,199.548"/><path d="m 173.132,80.157 c 36.09,-0.276 77.399,5.583 119.687,24.014 5.652,-10.173 7.105,-14.669 7.105,-14.669 C 253.697,71.213 210.406,64.954 173.127,64.797 135.85,64.954 92.561,71.214 46.34,89.502 c 0,0 2.062,5.538 7.1,14.669 42.28,-18.431 83.596,-24.29 119.687,-24.014 h 0.005"/></g></svg>';
 
@@ -137,13 +137,21 @@ function autoDiscoverConfig(hass) {
   const cfg = Object.assign({}, DEFAULT_CONFIG);
   if (!hass || !hass.states) return cfg;
   const ids = Object.keys(hass.states);
+  const registry = hass.entities || {};
+  const fromTessie = (id) => registry[id] && registry[id].platform === 'tessie';
+  const prefixOf = (id) => {
+    const m = id.match(/^sensor\.(.+)_battery_level(?:_\d+)?$/);
+    return m ? m[1] : '';
+  };
+  const isVehicle = (id) => {
+    const prefix = prefixOf(id);
+    if (!prefix) return false;
+    return ids.some((other) => other.startsWith('sensor.' + prefix + '_battery_range'));
+  };
 
-  const batId = ids.find((id) => /^sensor\..+_battery_level(_\d+)?$/.test(id));
+  const batId = ids.find((id) => prefixOf(id) && fromTessie(id)) || ids.find(isVehicle);
   if (!batId) return cfg;
-
-  const prefixMatch = batId.match(/^sensor\.(.+)_battery_level(?:_\d+)?$/);
-  const prefix = prefixMatch ? prefixMatch[1] : '';
-  if (!prefix) return cfg;
+  const prefix = prefixOf(batId);
 
   const niceName = prefix
     .split('_')
@@ -331,26 +339,27 @@ function setAddressQuick(cfg, item, want) {
   return { ok: true };
 }
 
-const PICKER_PREVIEW_CONFIG = {
+const DEMO_CONFIG = {
   vehicle_name: 'Model 3',
-  cable_entity: 'binary_sensor.tessie_preview_charge_cable',
-  charging_entity: 'binary_sensor.tessie_preview_charging',
-  battery_entity: 'sensor.tessie_preview_battery',
-  location_entity: 'device_tracker.tessie_preview_location',
-  lock_entity: 'lock.tessie_preview_lock',
-  inside_temp_entity: 'sensor.tessie_preview_inside_temperature',
-  sentry_entity: 'switch.tessie_preview_sentry_mode',
+  brand_tag: 'Demo',
+  cable_entity: 'binary_sensor.tessie_demo_charge_cable',
+  charging_entity: 'binary_sensor.tessie_demo_charging',
+  battery_entity: 'sensor.tessie_demo_battery',
+  location_entity: 'device_tracker.tessie_demo_location',
+  lock_entity: 'lock.tessie_demo_lock',
+  inside_temp_entity: 'sensor.tessie_demo_inside_temperature',
+  sentry_entity: 'switch.tessie_demo_sentry_mode',
 };
 
-const PICKER_PREVIEW_HASS = {
+const DEMO_HASS = {
   states: {
-    'binary_sensor.tessie_preview_charge_cable': { state: 'off', attributes: {} },
-    'binary_sensor.tessie_preview_charging': { state: 'off', attributes: {} },
-    'sensor.tessie_preview_battery': { state: '82', attributes: {} },
-    'device_tracker.tessie_preview_location': { state: 'home', attributes: {} },
-    'lock.tessie_preview_lock': { state: 'locked', attributes: {} },
-    'sensor.tessie_preview_inside_temperature': { state: '68', attributes: { unit_of_measurement: '°F' } },
-    'switch.tessie_preview_sentry_mode': { state: 'on', attributes: {} },
+    'binary_sensor.tessie_demo_charge_cable': { state: 'off', attributes: {} },
+    'binary_sensor.tessie_demo_charging': { state: 'off', attributes: {} },
+    'sensor.tessie_demo_battery': { state: '82', attributes: {} },
+    'device_tracker.tessie_demo_location': { state: 'home', attributes: {} },
+    'lock.tessie_demo_lock': { state: 'locked', attributes: {} },
+    'sensor.tessie_demo_inside_temperature': { state: '68', attributes: { unit_of_measurement: '°F' } },
+    'switch.tessie_demo_sentry_mode': { state: 'on', attributes: {} },
   },
 };
 
@@ -384,7 +393,8 @@ class TessieVehicleCard extends HTMLElement {
 
   setConfig(config) {
     if (!config) throw new Error('Invalid configuration');
-    this._config = normalizeConfig(this._pickerPreview ? PICKER_PREVIEW_CONFIG : config);
+    this._demo = this._pickerPreview || !ENTITY_KEYS.some((k) => config[k]);
+    this._config = normalizeConfig(this._demo ? DEMO_CONFIG : config);
     this._lastSig = '';
     this._renderShell();
     if (this._hass) this._update();
@@ -401,8 +411,9 @@ class TessieVehicleCard extends HTMLElement {
   connectedCallback() {
     if (!this._pickerPreview && inCardPicker(this)) {
       this._pickerPreview = true;
-      this._config = normalizeConfig(PICKER_PREVIEW_CONFIG);
-      this._hass = PICKER_PREVIEW_HASS;
+      this._demo = true;
+      this._config = normalizeConfig(DEMO_CONFIG);
+      this._hass = DEMO_HASS;
       this._lastSig = '';
       this._renderShell();
       this._update();
@@ -502,7 +513,7 @@ class TessieVehicleCard extends HTMLElement {
   }
 
   set hass(hass) {
-    this._hass = this._pickerPreview ? PICKER_PREVIEW_HASS : hass;
+    this._hass = this._demo ? DEMO_HASS : hass;
     if (!this._rendered) this._renderShell();
     const sig = this._computeSig(this._hass);
     if (sig === this._lastSig) return;
@@ -539,7 +550,7 @@ class TessieVehicleCard extends HTMLElement {
   }
 
   _moreInfo(entityId) {
-    if (!entityId) return;
+    if (!entityId || this._demo) return;
     this.dispatchEvent(new CustomEvent('hass-more-info', {
       bubbles: true,
       composed: true,
@@ -1124,6 +1135,7 @@ class TessieVehicleCard extends HTMLElement {
   }
 
   _openNavModal() {
+    if (this._demo) return;
     this._closeNavModal();
     const c = this._config;
     const rgb = hexToRgb(c.accent_color);
